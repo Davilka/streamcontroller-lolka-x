@@ -64,6 +64,13 @@ find ~/.var/app/com.core447.StreamController/data/plugins/com_davilka_LolkaX -na
 
 Требования: StreamController ≥ 1.5.0-beta.16, Lolka X 2.0.76 (проверено), Python 3.13 (Flatpak).
 
+Зависимостей, требующих `requirements.txt`, нет: используются только модули, встроенные в StreamController
+(`Pillow`, `loguru`, `gi`) и стандартная библиотека Python.
+
+Страницы: плагин учитывает кэширование страниц StreamController — действия не полагаются на устаревшее
+состояние, а `on_ready()` заново запрашивает настройки/подписки; таймеры и подписки останавливаются в
+`on_remove()`/`on_removed_from_cache()`/`on_disconnect()`.
+
 ## Происхождение
 
 - Логика действий, функциональные глифы, рендеры и тексты портированы из **DiscordSC** © oparada1988
