@@ -66,7 +66,10 @@ find ~/.var/app/com.core447.StreamController/data/plugins/com_davilka_LolkaX -na
 
 ## Происхождение
 
-- Логика действий, иконки, рендеры и тексты портированы из **DiscordSC** © oparada1988
+- Логика действий, функциональные глифы, рендеры и тексты портированы из **DiscordSC** © oparada1988
   (https://github.com/oparada1988/DiscordSC), лицензия GPLv3.
 - Адаптация под Lolka X: замена транспорта и модели данных на локальный RPC Lolka X.
+- Иконки перерисованы под Lolka X (маскот вместо логотипа Discord, фирменный розовый вместо blurple):
+  скрипт `tools/generate_icons.py`, маска маскота `tools/lolka_mascot_mask.png`
+  (из иконки приложения Lolka X, `tools/lolka_app_icon.png`).
 - Лицензия плагина: GPL-3.0-only (см. `LICENSE`).
