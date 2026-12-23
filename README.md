@@ -52,6 +52,16 @@ Lolka X поднимает локальный RPC, совместимый с Dis
   поэтому в наборе их тоже нет.
 - Контракт локального RPC недокументирован и может измениться с обновлением Lolka X (проверено на 2.0.76).
 
+## Страница для стора
+
+В `store-pages/` лежит готовая страница для магазина StreamController:
+
+- `store-pages/lolka-x-deck.scpage` — экспорт из StreamController (10 действий, сетка 5×2: Mute, Deafen, Push to Talk, Input Mode, Notifications / Text Channel, Voice Channel, Soundboard, Server Status, Call Mixer);
+- `store-pages/lolka-x-deck.manifest.json` — манифест страницы (`id: com_davilka_LolkaX_Deck`, `thumbnail: lolka-x-deck.png`, `deck: 2×5`);
+- `store-pages/lolka-x-deck.png` — превью 1000×360 (генерируется `tools/make_page_thumbnail.py`).
+
+Запись о странице — в `Pages.json` магазина (`StreamController-Store`).
+
 ## Установка
 
 ```bash

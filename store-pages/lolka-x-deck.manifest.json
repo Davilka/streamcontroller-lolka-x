@@ -1,0 +1,23 @@
+{
+    "id": "com_davilka_LolkaX_Deck",
+    "name": "Lolka X Deck",
+    "version": "1.0.0",
+    "thumbnail": "lolka-x-deck.png",
+    "descriptions": {
+        "en_US": "Ready-made Lolka X page: mute, deafen, push-to-talk, input mode, notifications, text and voice channel switches, soundboard, server status and the call mixer — ten Lolka X actions laid out on a 5x2 deck. Pick your server, channel and sound in the action settings after importing.",
+        "ru_RU": "Готовая страница Lolka X: микрофон, наушники, push-to-talk, режим ввода, уведомления, переключение текстовых и голосовых каналов, саундборд, статус сервера и микшер звонка — десять действий Lolka X на сетке 5x2. После импорта выберите сервер, канал и звук в настройках действий."
+    },
+    "short-descriptions": {
+        "en_US": "Lolka X controls page",
+        "ru_RU": "Страница управления Lolka X"
+    },
+    "minimum-app-version": "1.5.0",
+    "app-version": "1.5.0-beta.16",
+    "tags": ["Lolka X", "voice", "chat"],
+    "deck": {
+        "rows": 2,
+        "columns": 5,
+        "dials": 0,
+        "touchscreen": false
+    }
+}
