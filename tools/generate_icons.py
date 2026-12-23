@@ -120,7 +120,7 @@ def _replace_watermark(im: Image.Image, bg, wm, bg_new, wm_new) -> Image.Image:
     # mascot watermark: bottom-left, slightly cropped at the bottom like the original
     w = int(im.width * 0.70)
     layer = _mascot_layer(target_w=w, color=wm_new)
-    x = int(im.width * 0.10)
+    x = int(im.width * 0.10) - 25  # shifted 25 px left of the original placement
     y = im.height - layer.height + int(im.height * 0.04)
     canvas.paste(layer, (x, y), layer)
 
@@ -280,6 +280,9 @@ def _make_thumbnail() -> Image.Image:
 
 def main():
     check = "--check" in sys.argv
+    src_dir = ASSETS
+    if "--source" in sys.argv:
+        src_dir = sys.argv[sys.argv.index("--source") + 1]
     out_dir = None
     if check:
         out_dir = "/tmp/opencode/lolka_icons_out"
@@ -299,10 +302,10 @@ def main():
     # action-*.png are plain white glyphs on transparency (no Discord mark) — keep as is
     skipped_prefixes = ("action-",)
 
-    for name in sorted(os.listdir(ASSETS)):
+    for name in sorted(os.listdir(src_dir)):
         if not name.endswith(".png"):
             continue
-        path = os.path.join(ASSETS, name)
+        path = os.path.join(src_dir, name)
         im = Image.open(path).convert("RGBA")
         if name in specials:
             new = specials[name](im)
