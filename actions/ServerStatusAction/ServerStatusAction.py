@@ -3,6 +3,7 @@ from src.backend.PluginManager.ActionBase import ActionBase
 
 # Import python & gtk modules
 import os
+import io
 import json
 import time
 import subprocess
@@ -30,6 +31,7 @@ class ServerStatusAction(ActionBase):
     STATS_DEBOUNCE_SECONDS = 2.0
     STATS_TIMEOUT_SECONDS = 15.0
     POLL_INTERVAL_SECONDS = 10
+    GUILD_ICONS_RETRY_SECONDS = 60.0
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -37,6 +39,8 @@ class ServerStatusAction(ActionBase):
         self._loading_guilds = False
         self.online_users_count = 0
         self._fetching_icons = set()
+        self._fetching_guild_icons_for_icon = False
+        self._guild_icons_last_request = 0.0
         self._icons_lock = threading.Lock()
         self._stats_lock = threading.Lock()
         self.server_online_map: Dict[str, int] = {}
@@ -196,9 +200,15 @@ class ServerStatusAction(ActionBase):
         self.update_server_status()
         return True
 
+    def _reset_guild_icons_fetch(self):
+        with self._icons_lock:
+            self._fetching_guild_icons_for_icon = False
+            self._guild_icons_last_request = 0.0
+
     def on_connection_change(self, is_connected: bool):
         if not is_connected:
             self._invalidate_fetch()
+            self._reset_guild_icons_fetch()
             GLib.idle_add(self._show_disconnected)
         else:
             GLib.idle_add(self._show_connected)
@@ -369,9 +379,10 @@ class ServerStatusAction(ActionBase):
         except (TypeError, ValueError):
             return 0
 
-    def _store_guild_icons(self, guilds: list):
+    def _store_guild_icons(self, guilds: list) -> bool:
         if not hasattr(self.plugin_base, "guild_icons_map") or not isinstance(getattr(self.plugin_base, "guild_icons_map", None), dict):
             self.plugin_base.guild_icons_map = {}
+        changed = False
         for g in guilds:
             if not isinstance(g, dict):
                 continue
@@ -379,8 +390,48 @@ class ServerStatusAction(ActionBase):
             if not g_id:
                 continue
             icon_url = guild_icon_url(g)
-            if icon_url:
+            if icon_url and self.plugin_base.guild_icons_map.get(g_id) != icon_url:
                 self.plugin_base.guild_icons_map[g_id] = icon_url
+                changed = True
+        if changed:
+            GLib.idle_add(self.update_display)
+        return changed
+
+    def _request_guilds_for_icon(self):
+        if not self._is_connected():
+            return
+
+        now = time.monotonic()
+        with self._icons_lock:
+            if self._fetching_guild_icons_for_icon:
+                return
+            if self._guild_icons_last_request and (now - self._guild_icons_last_request) < self.GUILD_ICONS_RETRY_SECONDS:
+                return
+            self._fetching_guild_icons_for_icon = True
+            self._guild_icons_last_request = now
+
+        client = self.plugin_base.lolka_client
+
+        def on_guilds_received(payload: dict):
+            try:
+                if isinstance(payload, dict) and payload.get("evt") != "ERROR":
+                    data = payload.get("data") or {}
+                    guilds = data.get("guilds", []) if isinstance(data, dict) else []
+                    guilds = [g for g in guilds if isinstance(g, dict)]
+                    if guilds:
+                        self._store_guild_icons(guilds)
+            except Exception as e:
+                logger.error(f"ServerStatusAction: error handling GET_GUILDS for icon: {e}")
+            finally:
+                with self._icons_lock:
+                    self._fetching_guild_icons_for_icon = False
+
+        try:
+            client.get_guilds(on_guilds_received)
+        except Exception as e:
+            logger.error(f"ServerStatusAction: GET_GUILDS failed while loading icon: {e}")
+            with self._icons_lock:
+                self._fetching_guild_icons_for_icon = False
 
     def get_or_fetch_server_icon(self, guild_id: str) -> Optional[str]:
         if not guild_id:
@@ -393,6 +444,7 @@ class ServerStatusAction(ActionBase):
         icons_map = getattr(self.plugin_base, "guild_icons_map", {})
         icon_url = icons_map.get(guild_id) if isinstance(icons_map, dict) else None
         if not icon_url:
+            self._request_guilds_for_icon()
             return None
 
         with self._icons_lock:
@@ -407,9 +459,17 @@ class ServerStatusAction(ActionBase):
                 req = urllib.request.Request(icon_url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     data = resp.read()
+                if not data:
+                    raise ValueError("empty icon response")
                 tmp_path = f"{cached_file}.tmp.{os.getpid()}.{threading.get_ident()}"
-                with open(tmp_path, "wb") as f:
-                    f.write(data)
+                try:
+                    with Image.open(io.BytesIO(data)) as icon_img:
+                        icon_img.convert("RGBA").save(tmp_path, "PNG")
+                except Exception as pil_error:
+                    logger.debug(f"ServerStatusAction: PIL icon conversion failed for {guild_id} ({pil_error}); storing raw bytes")
+                    with open(tmp_path, "wb") as f:
+                        f.write(data)
+                with open(tmp_path, "rb+") as f:
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(tmp_path, cached_file)
@@ -469,13 +529,22 @@ class ServerStatusAction(ActionBase):
         with self._stats_lock:
             online_count = int(self.online_users_count)
 
-        render_key = f"server_status_{guild_id}_{online_count}_{use_server_icon}.png"
-        rendered_path = os.path.join(self.render_cache_dir, render_key)
-
         try:
             # Determine base image
             server_icon_file = self.get_or_fetch_server_icon(guild_id) if use_server_icon else None
-            if server_icon_file and os.path.exists(server_icon_file):
+            has_server_icon = bool(server_icon_file and os.path.exists(server_icon_file))
+
+            icon_tag = "noicon"
+            if has_server_icon:
+                try:
+                    icon_tag = f"icon{os.path.getmtime(server_icon_file):.6f}"
+                except OSError:
+                    icon_tag = "icon"
+
+            render_key = f"server_status_{guild_id}_{online_count}_{use_server_icon}_{icon_tag}.png"
+            rendered_path = os.path.join(self.render_cache_dir, render_key)
+
+            if has_server_icon:
                 base_img = Image.open(server_icon_file).convert("RGBA")
             else:
                 default_file = os.path.join(self.plugin_base.PATH, "assets", "server_status.png")

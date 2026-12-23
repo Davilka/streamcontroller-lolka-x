@@ -6,6 +6,7 @@ from src.backend.PluginManager.PluginBase import PluginBase
 
 # Import python & gtk modules
 import os
+import io
 from loguru import logger
 import threading
 import gi
@@ -30,6 +31,10 @@ class TextChannelAction(ActionBase):
         self.cached_channels_guild_id = None
         self._loading_guilds = False
         self._loading_channels = False
+        self._fetching_icons = set()
+        self._fetching_guild_icons = False
+        self._guild_icons_fetch_done = False
+        self._guild_icons_refresh_scheduled = False
 
     def update_labels(self):
         def _update():
@@ -144,15 +149,89 @@ class TextChannelAction(ActionBase):
     def _store_guild_icons(self, guilds: list):
         if not hasattr(self.plugin_base, "guild_icons_map"):
             self.plugin_base.guild_icons_map = {}
+        icons_map = self.plugin_base.guild_icons_map
+        changed = False
+        has_icon = False
+        guilds_exist = False
         for g in guilds:
             if not isinstance(g, dict):
                 continue
             g_id = g.get("id")
             if not g_id:
                 continue
+            guilds_exist = True
             icon_url = guild_icon_url(g)
             if icon_url:
-                self.plugin_base.guild_icons_map[g_id] = icon_url
+                has_icon = True
+                if icons_map.get(g_id) != icon_url:
+                    icons_map[g_id] = icon_url
+                    changed = True
+            elif g_id in icons_map:
+                del icons_map[g_id]
+                changed = True
+        if guilds_exist:
+            self._guild_icons_fetch_done = True
+        if changed or (has_icon and not self._guild_icons_refresh_scheduled):
+            self._guild_icons_refresh_scheduled = True
+            GLib.idle_add(lambda: self.on_connection_change(self.plugin_base.lolka_client.connected and self.plugin_base.lolka_client.authenticated))
+
+    def _validate_cached_server_icon(self, cached_file: str) -> bool:
+        try:
+            if os.path.getsize(cached_file) <= 0:
+                raise ValueError("empty icon file")
+            try:
+                from PIL import Image
+            except ImportError:
+                return True
+            with Image.open(cached_file) as img:
+                img.load()
+                if img.format != "PNG":
+                    rgba = img.convert("RGBA")
+                    tmp_file = f"{cached_file}.tmp"
+                    try:
+                        rgba.save(tmp_file, "PNG")
+                        os.replace(tmp_file, cached_file)
+                    except Exception:
+                        try:
+                            if os.path.exists(tmp_file):
+                                os.remove(tmp_file)
+                        except OSError:
+                            pass
+                        raise
+            return True
+        except Exception as e:
+            logger.warning(f"Invalid cached server icon {cached_file}: {e}")
+            try:
+                os.remove(cached_file)
+            except OSError:
+                pass
+            return False
+
+    def _request_guild_icons(self):
+        if getattr(self, "_fetching_guild_icons", False):
+            return
+        if getattr(self, "_guild_icons_fetch_done", False):
+            return
+        client = self.plugin_base.lolka_client
+        if not client.connected or not client.authenticated:
+            return
+        self._fetching_guild_icons = True
+
+        def on_guilds(payload: dict):
+            self._fetching_guild_icons = False
+            if payload.get("evt") == "ERROR":
+                logger.warning(f"TextChannelAction: GET_GUILDS failed while resolving server icon: {payload.get('data', {})}")
+                return
+            data = payload.get("data") or {}
+            if not isinstance(data, dict):
+                data = {}
+            guilds = data.get("guilds", [])
+            if not isinstance(guilds, list):
+                guilds = []
+            self._store_guild_icons(guilds)
+
+        if client.get_guilds(on_guilds) is None:
+            self._fetching_guild_icons = False
 
     def get_or_fetch_server_icon(self, guild_id: str):
         if not guild_id:
@@ -163,11 +242,13 @@ class TextChannelAction(ActionBase):
         cached_file = os.path.join(cache_dir, f"{guild_id}.png")
 
         if os.path.exists(cached_file):
-            return cached_file
+            if self._validate_cached_server_icon(cached_file):
+                return cached_file
 
         icons_map = getattr(self.plugin_base, "guild_icons_map", {})
         icon_url = icons_map.get(guild_id)
         if not icon_url:
+            self._request_guild_icons()
             return None
 
         if not hasattr(self, "_fetching_icons"):
@@ -183,8 +264,16 @@ class TextChannelAction(ActionBase):
                     req = urllib.request.Request(icon_url, headers={"User-Agent": "Mozilla/5.0"})
                     with urllib.request.urlopen(req, timeout=5) as resp:
                         data = resp.read()
-                    with open(tmp_file, "wb") as f:
-                        f.write(data)
+                    if not data:
+                        raise ValueError("empty icon response")
+                    try:
+                        from PIL import Image
+                        with Image.open(io.BytesIO(data)) as img:
+                            img.convert("RGBA").save(tmp_file, "PNG")
+                    except Exception as pil_err:
+                        logger.warning(f"Failed to convert server icon for guild {guild_id} to PNG, writing raw image: {pil_err}")
+                        with open(tmp_file, "wb") as f:
+                            f.write(data)
                     os.replace(tmp_file, cached_file)
                     logger.info(f"Downloaded server icon for guild {guild_id}")
                     GLib.idle_add(lambda: self.on_connection_change(self.plugin_base.lolka_client.connected and self.plugin_base.lolka_client.authenticated))
@@ -208,6 +297,9 @@ class TextChannelAction(ActionBase):
         use_server_icon = settings.get("use_server_icon", False)
 
         if not is_connected:
+            self._fetching_guild_icons = False
+            self._guild_icons_fetch_done = False
+            self._guild_icons_refresh_scheduled = False
             media_path = os.path.join(self.plugin_base.PATH, "assets", "text_channel_disconnected.png")
         elif use_server_icon and guild_id:
             server_icon = self.get_or_fetch_server_icon(guild_id)
