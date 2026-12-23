@@ -1,0 +1,9 @@
+{
+    "generic": {
+        "copyright": "Davilka; derived from DiscordSC by oparada1988 (GPL-3.0)",
+        "original-url": "https://github.com/Davilka/streamcontroller-lolka-x",
+        "license": "GPL-3.0-only",
+        "license-url": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "description": "Action set and rendering logic ported from DiscordSC by oparada1988 (https://github.com/oparada1988/DiscordSC), adapted to the Lolka X local RPC."
+    }
+}

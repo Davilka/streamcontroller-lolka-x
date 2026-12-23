@@ -1,0 +1,24 @@
+{
+    "id": "com_davilka_LolkaX",
+    "name": "Lolka X",
+    "author": "Davilka",
+    "github": "https://github.com/Davilka/streamcontroller-lolka-x",
+    "version": "1.0.0",
+    "app-version": "1.5.0-beta.16",
+    "minimum-app-version": "1.5.0-beta.16",
+    "thumbnail": "store/Thumbnail.png",
+    "descriptions": {
+        "en_US": "Control the Lolka X client directly from your StreamController deck: mute, deafen, push-to-talk, input mode, notifications, server status, text and voice channels, soundboard and the call mixer.",
+        "ru_RU": "Управление клиентом Lolka X прямо со StreamController: микрофон, наушники, push-to-talk, режим ввода, уведомления, статус сервера, текстовые и голосовые каналы, саундборд и микшер звонка."
+    },
+    "short-descriptions": {
+        "en_US": "Lolka X integration for StreamController",
+        "ru_RU": "Интеграция Lolka X со StreamController"
+    },
+    "description": "Control the Lolka X client directly from your StreamController deck: mute, deafen, push-to-talk, input mode, notifications, server status, text and voice channels, soundboard and the call mixer.",
+    "short-description": "Lolka X integration for StreamController",
+    "tags": [
+        "Utility",
+        "Communication"
+    ]
+}

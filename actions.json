@@ -1,0 +1,76 @@
+{
+  "plugin": {
+    "description": "Control the Lolka X client through its local Discord-compatible RPC: mute, deafen, push-to-talk, input mode, channels, soundboard, call mixer and server status.",
+    "requirements": "Lolka X 2.0.76+ running; plug-in connects automatically via local RPC (client_id 1001)."
+  },
+  "actions": {
+    "MuteAction": {
+      "description": "Toggle the microphone mute state of Lolka X and show the current state.",
+      "settings": {}
+    },
+    "DeafenAction": {
+      "description": "Toggle the deafen state of Lolka X and show the current state.",
+      "settings": {}
+    },
+    "InputModeAction": {
+      "description": "Toggle the voice input mode between Push To Talk and Voice Activity.",
+      "settings": {}
+    },
+    "PushToTalkAction": {
+      "description": "Hold-to-talk key: activates push-to-talk while pressed.",
+      "settings": {}
+    },
+    "TextChannelAction": {
+      "description": "Open a selected Lolka X text channel.",
+      "settings": {
+        "guild_id": "Server id",
+        "guild_name": "Server name (display)",
+        "channel_id": "Text channel id",
+        "channel_name": "Channel name (display)",
+        "use_server_icon": "Show server icon instead of the text channel icon"
+      }
+    },
+    "VoiceChannelAction": {
+      "description": "Join or leave a selected Lolka X voice channel; highlights the active channel.",
+      "settings": {
+        "guild_id": "Server id",
+        "guild_name": "Server name (display)",
+        "channel_id": "Voice channel id",
+        "channel_name": "Channel name (display)",
+        "use_server_icon": "Show server icon when inactive"
+      }
+    },
+    "SoundboardAction": {
+      "description": "Play a selected Lolka X soundboard sound in the current voice channel.",
+      "settings": {
+        "sound_id": "Soundboard sound id",
+        "sound_name": "Sound name (display)",
+        "guild_id": "Sound source server id (0 for default sounds)",
+        "guild_name": "Sound source server name"
+      }
+    },
+    "ServerStatusAction": {
+      "description": "Show the selected Lolka X server icon and the number of users in its voice channels; tap opens the server.",
+      "settings": {
+        "guild_id": "Server id",
+        "guild_name": "Server name (display)",
+        "use_server_icon": "Display the server icon"
+      }
+    },
+    "NotificationAction": {
+      "description": "Placeholder action: Lolka X RPC does not expose notification events; tapping opens Lolka X.",
+      "settings": {}
+    },
+    "CallMixerAction": {
+      "description": "Mixer card for participants of the active Lolka X voice call: adjust per-user volume, mute a user, cycle participants, show who is speaking.",
+      "settings": {
+        "guild_id": "Server id (empty = any active call)",
+        "guild_name": "Server name (display)",
+        "channel_id": "Voice channel id (empty = any voice channel)",
+        "channel_name": "Channel name (display)",
+        "step_size": "Volume step in percent: 2%, 5%, 10%, 15% or 20%",
+        "include_bots": "Include bot users in the participant list"
+      }
+    }
+  }
+}
