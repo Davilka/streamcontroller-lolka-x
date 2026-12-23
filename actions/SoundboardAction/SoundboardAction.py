@@ -256,7 +256,7 @@ class SoundboardAction(ActionBase):
             self._fetching_sound_icons.add(sound_id)
 
             def download():
-                tmp_file = f"{cached_file}.tmp"
+                tmp_file = f"{cached_file}.tmp.{os.getpid()}.{threading.get_ident()}"
                 try:
                     downloaded = False
                     last_error = None

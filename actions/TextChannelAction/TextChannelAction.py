@@ -187,7 +187,7 @@ class TextChannelAction(ActionBase):
                 img.load()
                 if img.format != "PNG":
                     rgba = img.convert("RGBA")
-                    tmp_file = f"{cached_file}.tmp"
+                    tmp_file = f"{cached_file}.tmp.{os.getpid()}.{threading.get_ident()}"
                     try:
                         rgba.save(tmp_file, "PNG")
                         os.replace(tmp_file, cached_file)
@@ -258,7 +258,7 @@ class TextChannelAction(ActionBase):
             self._fetching_icons.add(guild_id)
 
             def download():
-                tmp_file = f"{cached_file}.tmp"
+                tmp_file = f"{cached_file}.tmp.{os.getpid()}.{threading.get_ident()}"
                 try:
                     import urllib.request
                     req = urllib.request.Request(icon_url, headers={"User-Agent": "Mozilla/5.0"})
